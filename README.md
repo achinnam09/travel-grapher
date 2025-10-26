@@ -333,15 +333,65 @@ docker-compose down
 - **Concurrent Searches**: Unlimited (rate-limited by external APIs)
 - **Scalability**: Horizontal scaling via Docker replicas
 
+## ✅ NEW: Interactive Frontend with Map Visualization
+
+**The frontend is now fully integrated!** 🎉
+
+### Frontend Features
+- ✅ Interactive map with MapLibre GL JS
+- ✅ Budget-based search form
+- ✅ Real-time progress tracking
+- ✅ Clickable destination nodes on map
+- ✅ Full trip details on node click
+- ✅ Dark/Light theme support
+- ✅ Responsive design
+
+### How to Run the Complete System
+
+**1. Start the Backend:**
+```bash
+cd backend
+python -m uvicorn src.main:app --reload --port 4000
+```
+
+**2. Start the Frontend:**
+```bash
+cd frontend1
+npm install
+npm run dev
+```
+
+**3. Open the App:**
+Navigate to `http://localhost:3000` and start searching!
+
+### Using the Frontend
+
+1. Enter your **origin airport** (e.g., SFO)
+2. Set your **travel dates**
+3. Set your **budget** (in USD)
+4. Click **"Search Destinations"**
+5. Watch the AI search in real-time
+6. **Click any destination node** on the map to see:
+   - Complete cost breakdown
+   - Flight details
+   - AI-generated insights
+   - Money-saving tips
+   - Warnings and considerations
+
+The map shows:
+- 🟢 **Green marker**: Your origin (hub)
+- 🔵 **Blue markers**: Destinations within budget
+- 🔴 **Red markers**: Destinations over budget
+- **Lines**: Flight routes from origin to destinations
+
 ## Future Enhancements
 
-- [ ] Frontend application (React/Next.js)
-- [ ] Map visualization with Mapbox
 - [ ] User accounts and saved searches
 - [ ] Price alerts and notifications
-- [ ] More destination filters
+- [ ] More destination filters (climate, activities, etc.)
 - [ ] Multi-city trip planning
 - [ ] Flight booking integration
+- [ ] Trip sharing and collaboration
 
 ## Troubleshooting
 

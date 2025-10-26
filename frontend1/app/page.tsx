@@ -1,67 +1,117 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Progress } from "@/components/ui/progress"
 import { Badge } from "@/components/ui/badge"
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
+import {
+  Plane,
+  Calendar,
+  DollarSign,
+  Loader2,
+  CheckCircle,
+  AlertCircle,
+  MapPin,
+  Clock,
+  Utensils,
+  Ticket,
+  Home,
+} from "lucide-react"
+import { api } from "@/lib/api"
+import { RouteMap } from "@/components/route-map"
+import { DetailedTripPanel } from "@/components/detailed-trip-panel"
+import type { TripSearchResult, Route } from "@/lib/types"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { Slider } from "@/components/ui/slider"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { MapPin, Search, SlidersHorizontal, Plane, Calendar, TrendingUp, ListIcon, MapIcon } from "lucide-react"
-import { mockDestinations, mockTripListItems } from "@/lib/mock-data"
 import Link from "next/link"
-import { ExploreMap } from "@/components/explore-map"
+import { useMemo } from "react"
 
-type ViewMode = "map" | "list"
-type DrilldownLevel = "continent" | "country" | "city"
+type SearchState = "idle" | "searching" | "completed" | "error"
 
-export default function ExplorePage() {
-  const [viewMode, setViewMode] = useState<ViewMode>("map")
-  const [searchQuery, setSearchQuery] = useState("")
-  const [budgetRange, setBudgetRange] = useState([1000, 5000])
-  const [selectedContinent, setSelectedContinent] = useState<string | null>(null)
-  const [selectedCountry, setSelectedCountry] = useState<string | null>(null)
-  const [showFilters, setShowFilters] = useState(false)
+export default function HomePage() {
+  const [state, setState] = useState<SearchState>("idle")
+  const [progress, setProgress] = useState(0)
+  const [progressMessage, setProgressMessage] = useState("")
+  const [error, setError] = useState<string | null>(null)
+  const [results, setResults] = useState<TripSearchResult | null>(null)
+  const [selectedRoute, setSelectedRoute] = useState<Route | null>(null)
 
-  // Determine current drilldown level
-  const drilldownLevel: DrilldownLevel = selectedCountry ? "city" : selectedContinent ? "country" : "continent"
+  // Form state
+  const [origin, setOrigin] = useState("SFO")
+  const [startDate, setStartDate] = useState("2025-07-01")
+  const [endDate, setEndDate] = useState("2025-07-10")
+  const [budget, setBudget] = useState(3000)
 
-  // Get unique continents, countries
-  const continents = useMemo(() => [...new Set(mockDestinations.map((d) => d.continent))], [])
-  const countries = useMemo(() => {
-    if (!selectedContinent) return []
-    return [...new Set(mockDestinations.filter((d) => d.continent === selectedContinent).map((d) => d.country))]
-  }, [selectedContinent])
+  // Budget filter for results (separate from search budget)
+  const [budgetFilter, setBudgetFilter] = useState<number>(3000)
 
-  // Filter destinations based on drilldown and search
-  const filteredDestinations = useMemo(() => {
-    let filtered = mockDestinations
+  const handleSearch = async () => {
+    try {
+      setState("searching")
+      setProgress(0)
+      setProgressMessage("Initializing AI search...")
+      setError(null)
+      setResults(null)
+      setSelectedRoute(null)
 
-    if (selectedCountry) {
-      filtered = filtered.filter((d) => d.country === selectedCountry)
-    } else if (selectedContinent) {
-      filtered = filtered.filter((d) => d.continent === selectedContinent)
-    }
+      // Create search job
+      const { job_id } = await api.createTripSearch({
+        origin,
+        date_range: { start: startDate, end: endDate },
+        budget,
+      })
 
-    if (searchQuery) {
-      filtered = filtered.filter(
-        (d) =>
-          d.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          d.country.toLowerCase().includes(searchQuery.toLowerCase()),
+      setProgressMessage("Searching destinations with parallel AI...")
+
+      // Poll for completion with progress updates
+      const result = await api.pollJobCompletion(
+        job_id,
+        (status) => {
+          setProgress(status.progress)
+          setProgressMessage(status.message)
+        },
+        60,
+        2000
       )
+
+      setResults(result)
+      setBudgetFilter(budget) // Initialize filter to search budget
+      setState("completed")
+      setProgress(100)
+      setProgressMessage("Search completed!")
+    } catch (err) {
+      setState("error")
+      setError(err instanceof Error ? err.message : "An error occurred")
+      setProgressMessage("Search failed")
     }
-
-    return filtered.sort((a, b) => b.popularityScore - a.popularityScore)
-  }, [selectedContinent, selectedCountry, searchQuery])
-
-  // Get considering trips count
-  const consideringCount = mockTripListItems.filter((t) => t.status === "CONSIDERING").length
-
-  const handleReset = () => {
-    setSelectedContinent(null)
-    setSelectedCountry(null)
-    setSearchQuery("")
   }
+
+  const handleRouteClick = (route: Route) => {
+    setSelectedRoute(route)
+  }
+
+  const calculateTripDuration = () => {
+    const start = new Date(startDate)
+    const end = new Date(endDate)
+    const days = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24))
+    return days
+  }
+
+  // Filter routes based on budget filter
+  const filteredRoutes = useMemo(() => {
+    if (!results) return []
+    return results.routes.filter(route => route.total_cost <= budgetFilter)
+  }, [results, budgetFilter])
+
+  // Calculate max budget from results
+  const maxBudget = useMemo(() => {
+    if (!results || results.routes.length === 0) return budget
+    return Math.max(...results.routes.map(r => r.total_cost))
+  }, [results, budget])
 
   return (
     <div className="min-h-screen bg-background">
@@ -71,215 +121,557 @@ export default function ExplorePage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Plane className="w-6 h-6 text-primary" />
-              <h1 className="text-2xl font-bold">TripPlanner</h1>
+              <h1 className="text-2xl font-bold">AI Trip Planner</h1>
             </div>
             <nav className="flex items-center gap-2">
-              <Link href="/considering">
-                <Button variant="ghost" size="sm" className="relative">
-                  <Calendar className="w-4 h-4 mr-2" />
-                  Considering
-                  {consideringCount > 0 && (
-                    <Badge variant="secondary" className="ml-2 h-5 min-w-5 px-1">
-                      {consideringCount}
-                    </Badge>
-                  )}
-                </Button>
-              </Link>
               <Link href="/trips">
                 <Button variant="ghost" size="sm">
-                  <ListIcon className="w-4 h-4 mr-2" />
                   My Trips
                 </Button>
               </Link>
+              <Link href="/considering">
+                <Button variant="ghost" size="sm">
+                  Considering
+                </Button>
+              </Link>
+              <ThemeToggle />
             </nav>
           </div>
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-6">
-        {/* Breadcrumb & Controls */}
-        <div className="mb-6 space-y-4">
-          {/* Breadcrumb */}
-          <div className="flex items-center gap-2 text-sm">
-            <button onClick={handleReset} className="text-muted-foreground hover:text-foreground transition-colors">
-              All Destinations
-            </button>
-            {selectedContinent && (
-              <>
-                <span className="text-muted-foreground">/</span>
-                <button
-                  onClick={() => setSelectedCountry(null)}
-                  className="text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  {selectedContinent}
-                </button>
-              </>
-            )}
-            {selectedCountry && (
-              <>
-                <span className="text-muted-foreground">/</span>
-                <span className="text-foreground font-medium">{selectedCountry}</span>
-              </>
-            )}
-          </div>
-
-          {/* Search & Filters */}
-          <div className="flex flex-col md:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                placeholder="Search destinations..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9"
-              />
-            </div>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => setShowFilters(!showFilters)}>
-                <SlidersHorizontal className="w-4 h-4 mr-2" />
-                Filters
-              </Button>
-              <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as ViewMode)}>
-                <TabsList>
-                  <TabsTrigger value="map" className="gap-2">
-                    <MapIcon className="w-4 h-4" />
-                    Map
-                  </TabsTrigger>
-                  <TabsTrigger value="list" className="gap-2">
-                    <ListIcon className="w-4 h-4" />
-                    List
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
-            </div>
-          </div>
-
-          {/* Filters Panel */}
-          {showFilters && (
-            <Card className="p-4 space-y-4">
-              <div>
-                <label className="text-sm font-medium mb-2 block">Budget Range</label>
-                <div className="flex items-center gap-4">
-                  <span className="text-sm text-muted-foreground">${budgetRange[0]}</span>
-                  <Slider
-                    value={budgetRange}
-                    onValueChange={setBudgetRange}
-                    min={500}
-                    max={10000}
-                    step={100}
-                    className="flex-1"
-                  />
-                  <span className="text-sm text-muted-foreground">${budgetRange[1]}</span>
+      <main className="container mx-auto px-4 py-8">
+        {/* Search Form - Always visible in sidebar when searching/completed */}
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+          {/* Left Sidebar - Search Form */}
+          <div className={`${state === "idle" ? "lg:col-span-4" : "lg:col-span-1"}`}>
+            <Card className={`p-6 ${state === "idle" ? "max-w-2xl mx-auto" : ""}`}>
+              {state === "idle" && (
+                <div className="text-center mb-6">
+                  <h2 className="text-3xl font-bold mb-2">Find Your Perfect Trip</h2>
+                  <p className="text-muted-foreground">
+                    AI-powered search with parallel destination analysis
+                  </p>
                 </div>
-              </div>
-            </Card>
-          )}
-        </div>
+              )}
 
-        {/* Continent Selection (when at continent level) */}
-        {drilldownLevel === "continent" && !searchQuery && (
-          <div className="mb-6">
-            <h2 className="text-lg font-semibold mb-3">Explore by Continent</h2>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-              {continents.map((continent) => {
-                const count = mockDestinations.filter((d) => d.continent === continent).length
-                return (
-                  <Button
-                    key={continent}
-                    variant="outline"
-                    className="h-auto py-4 flex-col gap-1 bg-transparent"
-                    onClick={() => setSelectedContinent(continent)}
-                  >
-                    <span className="font-semibold">{continent}</span>
-                    <span className="text-xs text-muted-foreground">{count} destinations</span>
-                  </Button>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Country Selection (when at country level) */}
-        {drilldownLevel === "country" && !searchQuery && (
-          <div className="mb-6">
-            <h2 className="text-lg font-semibold mb-3">Countries in {selectedContinent}</h2>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-              {countries.map((country) => {
-                const count = mockDestinations.filter((d) => d.country === country).length
-                return (
-                  <Button
-                    key={country}
-                    variant="outline"
-                    className="h-auto py-4 flex-col gap-1 bg-transparent"
-                    onClick={() => setSelectedCountry(country)}
-                  >
-                    <span className="font-semibold">{country}</span>
-                    <span className="text-xs text-muted-foreground">{count} cities</span>
-                  </Button>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Map or List View */}
-        {viewMode === "map" ? (
-          <div className="h-[600px] rounded-lg overflow-hidden border">
-            <ExploreMap
-              destinations={filteredDestinations}
-              onDestinationClick={(dest) => {
-                // Navigate to trip detail or open dialog
-                window.location.href = `/trip/trip-1`
-              }}
-            />
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredDestinations.map((destination) => (
-              <Link key={destination.id} href={`/trip/trip-1`}>
-                <Card className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer h-full">
-                  <div className="aspect-video relative bg-muted">
-                    {destination.imageUrl && (
-                      <img
-                        src={destination.imageUrl || "/placeholder.svg"}
-                        alt={destination.name}
-                        className="w-full h-full object-cover"
-                      />
-                    )}
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="origin">Origin Airport</Label>
+                  <div className="flex items-center gap-2">
+                    <Plane className="h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="origin"
+                      placeholder="SFO, LAX, JFK..."
+                      value={origin}
+                      onChange={(e) => setOrigin(e.target.value.toUpperCase())}
+                      maxLength={3}
+                      disabled={state === "searching"}
+                    />
                   </div>
-                  <div className="p-4">
-                    <div className="flex items-start justify-between mb-2">
-                      <div>
-                        <h3 className="font-bold text-lg mb-1">{destination.name}</h3>
-                        <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                          <MapPin className="w-4 h-4" />
-                          <span>{destination.country}</span>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="startDate">Start Date</Label>
+                  <div className="flex items-center gap-2">
+                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="startDate"
+                      type="date"
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                      disabled={state === "searching"}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="endDate">End Date</Label>
+                  <div className="flex items-center gap-2">
+                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="endDate"
+                      type="date"
+                      value={endDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      disabled={state === "searching"}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="budget">Total Budget (USD)</Label>
+                  <div className="flex items-center gap-2">
+                    <DollarSign className="h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="budget"
+                      type="number"
+                      min={500}
+                      max={50000}
+                      step={100}
+                      value={budget}
+                      onChange={(e) => setBudget(Number(e.target.value))}
+                      disabled={state === "searching"}
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Includes flights, accommodation, food & activities
+                  </p>
+                </div>
+
+                {state === "idle" && (
+                  <Button className="w-full" size="lg" onClick={handleSearch}>
+                    <Plane className="h-4 w-4 mr-2" />
+                    Search Destinations
+                  </Button>
+                )}
+
+                {state === "searching" && (
+                  <div className="space-y-4 pt-4">
+                    <div className="flex items-center gap-3">
+                      <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium">Searching...</p>
+                        <p className="text-xs text-muted-foreground">{progressMessage}</p>
+                      </div>
+                    </div>
+                    <Progress value={progress} className="w-full" />
+                    <p className="text-xs text-center text-muted-foreground">{progress}% complete</p>
+                  </div>
+                )}
+
+                {(state === "completed" || state === "error") && (
+                  <Button
+                    className="w-full"
+                    variant="outline"
+                    onClick={() => {
+                      setState("idle")
+                      setResults(null)
+                      setSelectedRoute(null)
+                      setError(null)
+                    }}
+                  >
+                    New Search
+                  </Button>
+                )}
+
+                {state === "error" && (
+                  <div className="mt-4 p-4 bg-red-50 dark:bg-red-950 rounded-lg">
+                    <div className="flex items-center gap-2 text-red-600 dark:text-red-400 mb-2">
+                      <AlertCircle className="h-4 w-4" />
+                      <span className="font-medium">Search Failed</span>
+                    </div>
+                    <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+                  </div>
+                )}
+
+                {state === "completed" && results && (
+                  <div className="mt-4 space-y-2">
+                    <div className="flex items-center gap-2 text-green-600 dark:text-green-400">
+                      <CheckCircle className="h-4 w-4" />
+                      <span className="font-medium text-sm">Search Completed!</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="p-2 bg-muted rounded">
+                        <div className="text-muted-foreground">Found</div>
+                        <div className="font-bold text-lg">{results.routes.length}</div>
+                      </div>
+                      <div className="p-2 bg-green-50 dark:bg-green-950 rounded">
+                        <div className="text-muted-foreground">In Budget</div>
+                        <div className="font-bold text-lg text-green-600 dark:text-green-400">
+                          {results.search_metadata.feasible_count}
                         </div>
                       </div>
-                      <div className="flex items-center gap-1">
-                        <TrendingUp className="w-4 h-4 text-primary" />
-                        <span className="text-sm font-medium">{destination.popularityScore}</span>
-                      </div>
-                    </div>
-                    <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{destination.description}</p>
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <Calendar className="w-3 h-3" />
-                      <span>{destination.bestTimeToVisit}</span>
                     </div>
                   </div>
-                </Card>
-              </Link>
-            ))}
-          </div>
-        )}
+                )}
+              </div>
 
-        {filteredDestinations.length === 0 && (
-          <div className="text-center py-12">
-            <MapPin className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-            <h3 className="text-lg font-semibold mb-2">No destinations found</h3>
-            <p className="text-muted-foreground">Try adjusting your search or filters</p>
+              {state === "idle" && (
+                <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800">
+                  <div className="flex gap-3">
+                    <Plane className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+                    <div className="text-sm">
+                      <p className="font-medium text-blue-900 dark:text-blue-100 mb-1">How it works</p>
+                      <p className="text-blue-700 dark:text-blue-300">
+                        Our AI searches destinations in parallel, analyzes costs, and provides personalized
+                        recommendations with Claude.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </Card>
           </div>
-        )}
+
+          {/* Main Content Area - Map & Results */}
+          {(state === "searching" || state === "completed") && (
+            <div className="lg:col-span-3 space-y-4">
+              {state === "completed" && results && (
+                <>
+                  {/* Stats Cards */}
+                  <div className="grid grid-cols-4 gap-4">
+                    <Card className="p-4">
+                      <div className="text-sm font-medium text-muted-foreground mb-1">Origin</div>
+                      <div className="text-2xl font-bold">{results.hub.city}</div>
+                      <div className="text-xs text-muted-foreground">{results.hub.airport_code}</div>
+                    </Card>
+
+                    <Card className="p-4">
+                      <div className="text-sm font-medium text-muted-foreground mb-1">Trip Duration</div>
+                      <div className="text-2xl font-bold">{calculateTripDuration()} days</div>
+                      <div className="text-xs text-muted-foreground">
+                        {new Date(startDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })} -{" "}
+                        {new Date(endDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                      </div>
+                    </Card>
+
+                    <Card className="p-4">
+                      <div className="text-sm font-medium text-muted-foreground mb-1">Showing</div>
+                      <div className="text-2xl font-bold">{filteredRoutes.length} / {results.routes.length}</div>
+                      <div className="text-xs text-muted-foreground">destinations</div>
+                    </Card>
+
+                    <Card className="p-4">
+                      <div className="text-sm font-medium text-muted-foreground mb-1">Budget Filter</div>
+                      <div className="text-2xl font-bold">${budgetFilter.toLocaleString()}</div>
+                      <div className="text-xs text-muted-foreground">max cost</div>
+                    </Card>
+                  </div>
+
+                  {/* Budget Filter Slider */}
+                  <Card className="p-6">
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="budget-filter" className="text-base font-semibold">
+                          Adjust Budget Filter
+                        </Label>
+                        <div className="flex items-center gap-2">
+                          <Badge variant="secondary">{filteredRoutes.length} destinations</Badge>
+                          <Badge variant={filteredRoutes.filter(r => r.is_feasible).length > 0 ? "default" : "destructive"}>
+                            {filteredRoutes.filter(r => r.is_feasible).length} within original budget
+                          </Badge>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <DollarSign className="h-5 w-5 text-muted-foreground flex-shrink-0" />
+                        <div className="flex-1 space-y-2">
+                          <Slider
+                            id="budget-filter"
+                            min={budget * 0.5}
+                            max={Math.ceil(maxBudget * 1.1)}
+                            step={50}
+                            value={[budgetFilter]}
+                            onValueChange={(value) => setBudgetFilter(value[0])}
+                            className="flex-1"
+                          />
+                          <div className="flex justify-between text-xs text-muted-foreground">
+                            <span>${Math.round(budget * 0.5).toLocaleString()}</span>
+                            <span className="font-medium text-foreground">${budgetFilter.toLocaleString()}</span>
+                            <span>${Math.ceil(maxBudget * 1.1).toLocaleString()}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        Slide to show more expensive trips. Routes shown on the map update in real-time.
+                      </p>
+                    </div>
+                  </Card>
+
+                  {/* Map */}
+                  <Card className="p-0 overflow-hidden">
+                    <div className="h-[600px]">
+                      <RouteMap
+                        hub={results.hub}
+                        routes={filteredRoutes}
+                        selectedRouteId={selectedRoute?.destination_id}
+                        onRouteClick={handleRouteClick}
+                      />
+                    </div>
+                  </Card>
+
+                  {/* Selected Route Details - New Comprehensive Panel */}
+                  {selectedRoute && (
+                    <DetailedTripPanel route={selectedRoute} tripDuration={calculateTripDuration()} />
+                  )}
+
+                  {/* OLD DETAIL PANEL - REMOVE THIS */}
+                  {false && selectedRoute && (
+                    <Card className="p-6">
+                      <div className="flex items-start justify-between mb-6">
+                        <div>
+                          <div className="flex items-center gap-3 mb-2">
+                            <h2 className="text-3xl font-bold">{selectedRoute.city}</h2>
+                            <Badge variant={selectedRoute.is_feasible ? "default" : "destructive"}>
+                              {selectedRoute.is_feasible ? "Within Budget" : "Over Budget"}
+                            </Badge>
+                          </div>
+                          <div className="flex items-center gap-2 text-muted-foreground">
+                            <MapPin className="h-4 w-4" />
+                            <span>{selectedRoute.country}</span>
+                            <span className="mx-2">•</span>
+                            <Plane className="h-4 w-4" />
+                            <span>{selectedRoute.airport}</span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-sm text-muted-foreground mb-1">Total Cost</div>
+                          <div className="text-3xl font-bold">${selectedRoute.total_cost.toLocaleString()}</div>
+                          {selectedRoute.is_feasible && (
+                            <div className="text-sm text-green-600 dark:text-green-400">
+                              ${selectedRoute.remaining_budget.toLocaleString()} remaining
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <Tabs defaultValue="overview" className="w-full">
+                        <TabsList className="grid w-full grid-cols-4">
+                          <TabsTrigger value="overview">Overview</TabsTrigger>
+                          <TabsTrigger value="costs">Costs</TabsTrigger>
+                          <TabsTrigger value="insights">AI Insights</TabsTrigger>
+                          <TabsTrigger value="tips">Tips</TabsTrigger>
+                        </TabsList>
+
+                        <TabsContent value="overview" className="space-y-4 mt-4">
+                          <div className="grid grid-cols-2 gap-4">
+                            <Card className="p-4">
+                              <div className="flex items-center gap-3 mb-3">
+                                <div className="p-2 bg-blue-100 dark:bg-blue-900 rounded-lg">
+                                  <Plane className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                                </div>
+                                <div>
+                                  <div className="text-sm font-medium">Flight</div>
+                                  <div className="text-xs text-muted-foreground">Round trip</div>
+                                </div>
+                              </div>
+                              <div className="space-y-2 text-sm">
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Distance</span>
+                                  <span className="font-medium">
+                                    {selectedRoute.route_path.distance_km.toFixed(0)} km
+                                  </span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Duration</span>
+                                  <span className="font-medium">{selectedRoute.route_path.flight_duration}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Price</span>
+                                  <span className="font-bold text-blue-600 dark:text-blue-400">
+                                    ${selectedRoute.breakdown.flight.toLocaleString()}
+                                  </span>
+                                </div>
+                              </div>
+                            </Card>
+
+                            <Card className="p-4">
+                              <div className="flex items-center gap-3 mb-3">
+                                <div className="p-2 bg-purple-100 dark:bg-purple-900 rounded-lg">
+                                  <Home className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+                                </div>
+                                <div>
+                                  <div className="text-sm font-medium">Accommodation</div>
+                                  <div className="text-xs text-muted-foreground">
+                                    {calculateTripDuration() - 1} nights
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="space-y-2 text-sm">
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Nightly avg</span>
+                                  <span className="font-medium">
+                                    $
+                                    {(
+                                      selectedRoute.breakdown.accommodation /
+                                      (calculateTripDuration() - 1)
+                                    ).toFixed(0)}
+                                  </span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Total nights</span>
+                                  <span className="font-medium">{calculateTripDuration() - 1}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Price</span>
+                                  <span className="font-bold text-purple-600 dark:text-purple-400">
+                                    ${selectedRoute.breakdown.accommodation.toLocaleString()}
+                                  </span>
+                                </div>
+                              </div>
+                            </Card>
+
+                            <Card className="p-4">
+                              <div className="flex items-center gap-3 mb-3">
+                                <div className="p-2 bg-orange-100 dark:bg-orange-900 rounded-lg">
+                                  <Utensils className="h-5 w-5 text-orange-600 dark:text-orange-400" />
+                                </div>
+                                <div>
+                                  <div className="text-sm font-medium">Food</div>
+                                  <div className="text-xs text-muted-foreground">Meals & drinks</div>
+                                </div>
+                              </div>
+                              <div className="space-y-2 text-sm">
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Daily avg</span>
+                                  <span className="font-medium">
+                                    ${(selectedRoute.breakdown.food / calculateTripDuration()).toFixed(0)}
+                                  </span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Total days</span>
+                                  <span className="font-medium">{calculateTripDuration()}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Price</span>
+                                  <span className="font-bold text-orange-600 dark:text-orange-400">
+                                    ${selectedRoute.breakdown.food.toLocaleString()}
+                                  </span>
+                                </div>
+                              </div>
+                            </Card>
+
+                            <Card className="p-4">
+                              <div className="flex items-center gap-3 mb-3">
+                                <div className="p-2 bg-green-100 dark:bg-green-900 rounded-lg">
+                                  <Ticket className="h-5 w-5 text-green-600 dark:text-green-400" />
+                                </div>
+                                <div>
+                                  <div className="text-sm font-medium">Activities</div>
+                                  <div className="text-xs text-muted-foreground">Attractions & tours</div>
+                                </div>
+                              </div>
+                              <div className="space-y-2 text-sm">
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Daily avg</span>
+                                  <span className="font-medium">
+                                    ${(selectedRoute.breakdown.attractions / calculateTripDuration()).toFixed(0)}
+                                  </span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Total days</span>
+                                  <span className="font-medium">{calculateTripDuration()}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Price</span>
+                                  <span className="font-bold text-green-600 dark:text-green-400">
+                                    ${selectedRoute.breakdown.attractions.toLocaleString()}
+                                  </span>
+                                </div>
+                              </div>
+                            </Card>
+                          </div>
+                        </TabsContent>
+
+                        <TabsContent value="costs" className="space-y-4 mt-4">
+                          <div className="space-y-3">
+                            <div className="flex justify-between items-center p-3 bg-muted rounded-lg">
+                              <span className="font-medium">Flights (Round Trip)</span>
+                              <span className="text-lg font-bold">
+                                ${selectedRoute.breakdown.flight.toLocaleString()}
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center p-3 bg-muted rounded-lg">
+                              <span className="font-medium">
+                                Accommodation ({calculateTripDuration() - 1} nights)
+                              </span>
+                              <span className="text-lg font-bold">
+                                ${selectedRoute.breakdown.accommodation.toLocaleString()}
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center p-3 bg-muted rounded-lg">
+                              <span className="font-medium">Food ({calculateTripDuration()} days)</span>
+                              <span className="text-lg font-bold">
+                                ${selectedRoute.breakdown.food.toLocaleString()}
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center p-3 bg-muted rounded-lg">
+                              <span className="font-medium">Activities & Attractions</span>
+                              <span className="text-lg font-bold">
+                                ${selectedRoute.breakdown.attractions.toLocaleString()}
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center p-4 bg-primary/10 rounded-lg border-2 border-primary">
+                              <span className="font-bold text-lg">Total Cost</span>
+                              <span className="text-2xl font-bold text-primary">
+                                ${selectedRoute.total_cost.toLocaleString()}
+                              </span>
+                            </div>
+                          </div>
+                        </TabsContent>
+
+                        <TabsContent value="insights" className="mt-4">
+                          {selectedRoute.ai_insights ? (
+                            <Card className="p-4 bg-blue-50 dark:bg-blue-950 border-blue-200 dark:border-blue-800">
+                              <p className="text-sm leading-relaxed">{selectedRoute.ai_insights}</p>
+                            </Card>
+                          ) : (
+                            <p className="text-sm text-muted-foreground">No insights available</p>
+                          )}
+                        </TabsContent>
+
+                        <TabsContent value="tips" className="mt-4 space-y-3">
+                          {selectedRoute.savings_tips && selectedRoute.savings_tips.length > 0 ? (
+                            selectedRoute.savings_tips.map((tip, idx) => (
+                              <Card key={idx} className="p-4">
+                                <div className="flex gap-3">
+                                  <div className="flex-shrink-0 w-6 h-6 rounded-full bg-green-100 dark:bg-green-900 flex items-center justify-center text-green-600 dark:text-green-400 font-bold text-sm">
+                                    {idx + 1}
+                                  </div>
+                                  <p className="text-sm leading-relaxed">{tip}</p>
+                                </div>
+                              </Card>
+                            ))
+                          ) : (
+                            <p className="text-sm text-muted-foreground">No tips available</p>
+                          )}
+
+                          {selectedRoute.warnings && selectedRoute.warnings.length > 0 && (
+                            <div className="mt-6">
+                              <h4 className="font-semibold mb-3 flex items-center gap-2">
+                                <AlertCircle className="h-4 w-4 text-yellow-600" />
+                                Important Warnings
+                              </h4>
+                              {selectedRoute.warnings.map((warning, idx) => (
+                                <Card
+                                  key={idx}
+                                  className="p-4 mb-2 bg-yellow-50 dark:bg-yellow-950 border-yellow-200 dark:border-yellow-800"
+                                >
+                                  <p className="text-sm text-yellow-800 dark:text-yellow-200">{warning}</p>
+                                </Card>
+                              ))}
+                            </div>
+                          )}
+                        </TabsContent>
+                      </Tabs>
+
+                      <div className="flex gap-3 mt-6">
+                        <Button className="flex-1" size="lg">
+                          Add to Considering
+                        </Button>
+                        <Button variant="outline" size="lg">
+                          View Details
+                        </Button>
+                      </div>
+                    </Card>
+                  )}
+                </>
+              )}
+
+              {state === "searching" && (
+                <Card className="p-12 text-center">
+                  <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
+                  <h3 className="text-xl font-semibold mb-2">Analyzing Destinations</h3>
+                  <p className="text-muted-foreground mb-4">{progressMessage}</p>
+                  <div className="max-w-md mx-auto">
+                    <Progress value={progress} className="mb-2" />
+                    <p className="text-sm text-muted-foreground">{progress}% complete</p>
+                  </div>
+                </Card>
+              )}
+            </div>
+          )}
+        </div>
       </main>
     </div>
   )
