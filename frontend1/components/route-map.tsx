@@ -21,6 +21,8 @@ interface RouteMapProps {
 export function RouteMap({ hub, routes, onRouteClick, selectedRouteId, className = "" }: RouteMapProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
+  const markersRef = useRef<maplibregl.Marker[]>([])
+  const hubMarkerRef = useRef<maplibregl.Marker | null>(null)
   const [selectedRoute, setSelectedRoute] = useState<Route | null>(null)
   const { theme } = useTheme()
 
@@ -87,27 +89,48 @@ export function RouteMap({ hub, routes, onRouteClick, selectedRouteId, className
 
     const map = mapRef.current
 
-    // Wait for map to load
-    const setupMarkers = () => {
-      // Add hub marker (origin)
-      const hubEl = document.createElement("div")
-      hubEl.innerHTML = `
-        <div class="relative">
-          <div class="absolute -inset-3 bg-green-500 rounded-full opacity-30 blur-lg"></div>
-          <div class="relative w-12 h-12 bg-green-500 rounded-full border-4 border-white dark:border-gray-800 shadow-2xl flex items-center justify-center">
-            <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
-              <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z"/>
-            </svg>
-          </div>
-          <div class="absolute top-full left-1/2 -translate-x-1/2 mt-2 px-3 py-1 bg-green-600 text-white text-sm font-semibold rounded-lg whitespace-nowrap shadow-lg">
-            ${hub.city} (Origin)
-          </div>
-        </div>
-      `
+    // Clean up old markers and lines
+    const cleanupMarkers = () => {
+      // Remove destination markers
+      markersRef.current.forEach(marker => marker.remove())
+      markersRef.current = []
 
-      new maplibregl.Marker({ element: hubEl, anchor: "center" })
-        .setLngLat([hub.coordinates.lng, hub.coordinates.lat])
-        .addTo(map)
+      // Remove route lines
+      routes.forEach((route) => {
+        if (map.getLayer(`route-line-${route.destination_id}`)) {
+          map.removeLayer(`route-line-${route.destination_id}`)
+        }
+        if (map.getSource(`route-${route.destination_id}`)) {
+          map.removeSource(`route-${route.destination_id}`)
+        }
+      })
+    }
+
+    const setupMarkers = () => {
+      // Clean up existing markers first
+      cleanupMarkers()
+
+      // Add hub marker (origin) only once
+      if (!hubMarkerRef.current) {
+        const hubEl = document.createElement("div")
+        hubEl.innerHTML = `
+          <div class="relative">
+            <div class="absolute -inset-3 bg-green-500 rounded-full opacity-30 blur-lg"></div>
+            <div class="relative w-12 h-12 bg-green-500 rounded-full border-4 border-white dark:border-gray-800 shadow-2xl flex items-center justify-center">
+              <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
+                <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z"/>
+              </svg>
+            </div>
+            <div class="absolute top-full left-1/2 -translate-x-1/2 mt-2 px-3 py-1 bg-green-600 text-white text-sm font-semibold rounded-lg whitespace-nowrap shadow-lg">
+              ${hub.city} (Origin)
+            </div>
+          </div>
+        `
+
+        hubMarkerRef.current = new maplibregl.Marker({ element: hubEl, anchor: "center" })
+          .setLngLat([hub.coordinates.lng, hub.coordinates.lat])
+          .addTo(map)
+      }
 
       // Add route markers and lines
       routes.forEach((route) => {
@@ -209,9 +232,11 @@ export function RouteMap({ hub, routes, onRouteClick, selectedRouteId, className
           })
         })
 
-        new maplibregl.Marker({ element: destEl, anchor: "bottom" })
+        const marker = new maplibregl.Marker({ element: destEl, anchor: "bottom" })
           .setLngLat([route.coordinates.lng, route.coordinates.lat])
           .addTo(map)
+
+        markersRef.current.push(marker)
       })
 
       // Fit map to show all routes
