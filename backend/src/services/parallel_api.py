@@ -2,7 +2,7 @@
 
 import asyncio
 import httpx
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Tuple
 from datetime import datetime
 import structlog
 
@@ -13,6 +13,7 @@ from ..models import (
     FoodCostResult,
     AttractionResult,
 )
+from .mock_search import mock_search
 
 logger = structlog.get_logger()
 
@@ -23,10 +24,14 @@ class ParallelAPIService:
     def __init__(self):
         self.api_key = settings.parallel_api_key
         self.base_url = settings.parallel_api_base_url
+        self.test_mode = settings.test_mode
         self.headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
+
+        if self.test_mode:
+            logger.info("🧪 Running in TEST MODE - using mock data")
 
     async def _search(self, query: str, num_results: int = 10) -> List[Dict[str, Any]]:
         """
@@ -59,7 +64,7 @@ class ParallelAPIService:
 
     async def search_flights(
         self, origin: str, date_range: Dict[str, str], max_results: int = 20
-    ) -> List[FlightResult]:
+    ) -> List[Dict[str, Any]]:
         """
         Search for flight options from origin.
 
@@ -69,48 +74,26 @@ class ParallelAPIService:
             max_results: Maximum number of flight results
 
         Returns:
-            List of FlightResult objects
+            List of raw search results (dicts)
         """
-        start_date = date_range["start"]
-        end_date = date_range["end"]
-
-        query = f"cheapest flights from {origin} departing {start_date} returning {end_date} round trip destinations prices"
-
         logger.info(
             "Searching flights",
             origin=origin,
-            dates=f"{start_date} to {end_date}",
+            dates=f"{date_range['start']} to {date_range['end']}",
         )
 
-        results = await self._search(query, num_results=max_results)
+        # Use mock data in test mode
+        if self.test_mode:
+            results = await mock_search.search_flights(origin, date_range, max_results)
+        else:
+            start_date = date_range["start"]
+            end_date = date_range["end"]
+            query = f"cheapest flights from {origin} departing {start_date} returning {end_date} round trip destinations prices"
+            results = await self._search(query, num_results=max_results)
 
-        # Parse results into FlightResult objects
-        # Note: This is a placeholder - actual parsing will depend on Parallel API response format
-        flights = []
-        for result in results:
-            try:
-                # Extract flight information from search result
-                # This will need to be adapted based on actual Parallel API response
-                flight = self._parse_flight_result(result)
-                if flight:
-                    flights.append(flight)
-            except Exception as e:
-                logger.warning("Error parsing flight result", error=str(e))
-                continue
+        logger.info(f"Found {len(results)} flight options")
+        return results
 
-        logger.info(f"Found {len(flights)} flight options")
-        return flights
-
-    def _parse_flight_result(self, result: Dict[str, Any]) -> Optional[FlightResult]:
-        """Parse a search result into a FlightResult object."""
-        # TODO: Implement actual parsing based on Parallel API response format
-        # For now, return a placeholder structure
-        content = result.get("content", "")
-        title = result.get("title", "")
-
-        # Placeholder parsing logic
-        # In production, you'd use regex or LLM to extract structured data
-        return None  # Implement based on actual response
 
     async def search_accommodation(self, city: str, date_range: Dict[str, str]) -> AccommodationResult:
         """
@@ -123,20 +106,21 @@ class ParallelAPIService:
         Returns:
             AccommodationResult object
         """
-        start_date = date_range["start"]
-        end_date = date_range["end"]
-
-        query = f"average hotel prices {city} {start_date} to {end_date} accommodation budget mid-range"
-
         logger.info("Searching accommodation", city=city)
 
+        # Use mock data in test mode
+        if self.test_mode:
+            return await mock_search.search_accommodation(city, date_range)
+
+        start_date = date_range["start"]
+        end_date = date_range["end"]
+        query = f"average hotel prices {city} {start_date} to {end_date} accommodation budget mid-range"
         results = await self._search(query, num_results=10)
 
-        # Parse results
-        # This is a placeholder - needs LLM to extract structured pricing data
+        # Parse results - needs LLM to extract structured pricing data
         return AccommodationResult(
             city=city,
-            avg_nightly_rate=0.0,  # Will be filled by Claude
+            avg_nightly_rate=0.0,
             range={"min": 0.0, "max": 0.0},
             options=[],
             source="parallel_api",
@@ -152,16 +136,19 @@ class ParallelAPIService:
         Returns:
             FoodCostResult object
         """
-        query = f"average daily food cost {city} budget meals restaurants price per day"
-
         logger.info("Searching food costs", city=city)
 
+        # Use mock data in test mode
+        if self.test_mode:
+            return await mock_search.search_food_costs(city)
+
+        query = f"average daily food cost {city} budget meals restaurants price per day"
         results = await self._search(query, num_results=8)
 
         # Parse results - will use Claude to extract structured data
         return FoodCostResult(
             city=city,
-            avg_daily_budget=0.0,  # Will be filled by Claude
+            avg_daily_budget=0.0,
             price_level="moderate",
             sources=[r.get("url", "") for r in results[:3]],
             confidence="medium",
@@ -177,11 +164,15 @@ class ParallelAPIService:
         Returns:
             AttractionResult object
         """
+        logger.info("Searching attractions", city=city)
+
+        # Use mock data in test mode
+        if self.test_mode:
+            return await mock_search.search_attractions(city)
+
         # Search for both free and paid attractions
         free_query = f"free attractions things to do {city} no cost activities"
         paid_query = f"top attractions {city} prices admission cost"
-
-        logger.info("Searching attractions", city=city)
 
         # Run searches in parallel
         free_results, paid_results = await asyncio.gather(
@@ -192,14 +183,14 @@ class ParallelAPIService:
         # Parse results - will use Claude to extract structured data
         return AttractionResult(
             city=city,
-            free_attractions=[],  # Will be filled by Claude
+            free_attractions=[],
             paid_attractions=[],
             estimated_activity_cost=0.0,
         )
 
     async def search_all_for_destination(
         self, city: str, date_range: Dict[str, str]
-    ) -> tuple[AccommodationResult, FoodCostResult, AttractionResult]:
+    ) -> Tuple[AccommodationResult, FoodCostResult, AttractionResult]:
         """
         Search all data types for a destination in parallel.
 

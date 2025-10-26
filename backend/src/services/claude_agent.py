@@ -16,6 +16,7 @@ from ..models import (
     FoodInfo,
     AttractionInfo,
 )
+import re
 
 logger = structlog.get_logger()
 
@@ -24,7 +25,9 @@ class ClaudeAgent:
     """AI agent powered by Claude for trip planning and analysis."""
 
     def __init__(self):
-        self.client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+        self.test_mode = settings.test_mode
+        if not self.test_mode:
+            self.client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
         self.model = settings.claude_model
 
     def _create_tools(self) -> List[Dict[str, Any]]:
@@ -104,6 +107,24 @@ class ClaudeAgent:
         Returns:
             Structured data extracted from search results
         """
+        # In test mode, just parse the mock data directly
+        if self.test_mode and result_type == "flight":
+            destinations = []
+            for result in search_results:
+                # Extract data from mock format
+                content = result.get('content', '')
+                # Parse: "Round trip flight from SAN to LAS - $89. Las Vegas, USA."
+                match = re.search(r'to (\w+) - \$([0-9.]+)\. ([^,]+), ([^.]+)', content)
+                if match:
+                    airport, price, city, country = match.groups()
+                    destinations.append({
+                        "city": city.strip(),
+                        "airport": airport.strip(),
+                        "country": country.strip(),
+                        "price": float(price),
+                    })
+            return {"destinations": destinations}
+
         # Create a prompt for Claude to extract structured data
         results_text = "\n\n".join(
             [
@@ -217,6 +238,22 @@ Extract and return JSON with:
         """
         max_flight_budget = budget * settings.flight_budget_threshold
 
+        # In test mode, use simple filtering
+        if self.test_mode:
+            filtered = [
+                {
+                    "city": f.get("city"),
+                    "airport": f.get("airport"),
+                    "price": f.get("price"),
+                    "country": f.get("country", "USA"),
+                    "reasoning": f"Within budget at ${f.get('price'):.2f}"
+                }
+                for f in flight_results
+                if f.get("price", float('inf')) < max_flight_budget
+            ]
+            # Sort by price and return top destinations
+            return sorted(filtered, key=lambda x: x["price"])[:settings.max_destinations_to_analyze]
+
         prompt = f"""Given a total trip budget of ${budget:.2f}, analyze these flight options and select the best candidates.
 
 Flight Options:
@@ -280,6 +317,69 @@ Return JSON array with selected destinations and brief reasoning:
         Returns:
             Complete Destination object with AI insights
         """
+        # Extract data
+        flight_data = destination_data.get("flight", {})
+        accommodation_data = destination_data.get("accommodation", {})
+        food_data = destination_data.get("food", {})
+        attraction_data = destination_data.get("attractions", {})
+
+        # In test mode, use simple calculation
+        if self.test_mode:
+            flight_cost = flight_data.get("price", 0.0)
+            hotel_cost = accommodation_data.get("avg_nightly_rate", 0.0) * nights
+            food_cost = food_data.get("avg_daily_budget", 0.0) * days
+            attraction_cost = attraction_data.get("estimated_activity_cost", 0.0)
+
+            total_cost = flight_cost + hotel_cost + food_cost + attraction_cost
+            is_feasible = total_cost <= budget
+
+            return Destination(
+                city=flight_data.get("city", "Unknown"),
+                country=flight_data.get("country", "Unknown"),
+                airport=flight_data.get("airport", "XXX"),
+                coordinates=(0.0, 0.0),  # Will be filled by geo service
+                is_feasible=is_feasible,
+                total_cost=total_cost,
+                remaining_budget=budget - total_cost,
+                confidence="high",
+                breakdown=CostBreakdown(
+                    flight=flight_cost,
+                    accommodation=hotel_cost,
+                    food=food_cost,
+                    attractions=attraction_cost,
+                ),
+                details=DestinationDetails(
+                    flight_info=FlightInfo(
+                        price=flight_cost,
+                        airline=flight_data.get("airline"),
+                        duration=flight_data.get("duration"),
+                    ),
+                    accommodation_info=AccommodationInfo(
+                        avg_nightly_rate=accommodation_data.get("avg_nightly_rate", 0.0),
+                        total_nights=nights,
+                        range=accommodation_data.get("range", {"min": 0, "max": 0}),
+                        options=accommodation_data.get("options", []),
+                    ),
+                    food_info=FoodInfo(
+                        avg_daily_budget=food_data.get("avg_daily_budget", 0.0),
+                        total_days=days,
+                        price_level=food_data.get("price_level", "moderate"),
+                    ),
+                    attraction_info=AttractionInfo(
+                        free_attractions=attraction_data.get("free_attractions", []),
+                        paid_attractions=attraction_data.get("paid_attractions", []),
+                        estimated_activity_cost=attraction_cost,
+                    ),
+                ),
+                ai_insights=f"{flight_data.get('city')} offers great value with a total cost of ${total_cost:.2f}. {'This destination fits comfortably within your budget.' if is_feasible else 'This destination exceeds your budget.'}",
+                savings_tips=[
+                    "Book accommodations in advance for better rates",
+                    "Look for free walking tours",
+                    "Use public transportation instead of taxis",
+                ],
+                warnings=None if is_feasible else ["Budget exceeded"],
+            )
+
         prompt = f"""Analyze this destination for a trip and provide detailed cost breakdown and insights.
 
 Budget: ${budget:.2f}

@@ -2,7 +2,7 @@
 
 import asyncio
 from datetime import datetime
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Tuple
 import structlog
 
 from ..models import (
@@ -35,7 +35,7 @@ class TripSearchOrchestrator:
         self.claude_agent = claude_agent
         self.cache = cache
 
-    def _calculate_trip_duration(self, start: str, end: str) -> tuple[int, int]:
+    def _calculate_trip_duration(self, start: str, end: str) -> Tuple[int, int]:
         """Calculate nights and days from date range."""
         from datetime import datetime
 
@@ -116,6 +116,27 @@ class TripSearchOrchestrator:
 
             if not candidates:
                 logger.warning("No flight candidates found within budget")
+
+                # Build Hub information even when no flights found
+                origin_info = geo_service.get_airport_info(request.origin)
+                if not origin_info:
+                    origin_info = {
+                        "city": request.origin,
+                        "country": "Unknown",
+                        "lat": 0.0,
+                        "lng": 0.0,
+                    }
+
+                hub = Hub(
+                    airport_code=request.origin,
+                    city=origin_info["city"],
+                    country=origin_info["country"],
+                    coordinates=Coordinates(lat=origin_info["lat"], lng=origin_info["lng"]),
+                )
+
+                # Default map bounds (world view)
+                map_bounds = MapBounds(north=85, south=-85, east=180, west=-180)
+
                 return TripSearchResult(
                     job_id=job_id,
                     status="failed",
@@ -125,6 +146,10 @@ class TripSearchOrchestrator:
                         "budget": request.budget,
                         "nights": nights,
                     },
+                    hub=hub,
+                    routes=[],
+                    map_bounds=map_bounds,
+                    recommended_zoom=2,
                     destinations=[],
                     search_metadata=SearchMetadata(
                         total_searched=0,

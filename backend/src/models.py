@@ -1,7 +1,7 @@
 """Data models for the trip planner API."""
 
 from datetime import datetime
-from typing import List, Optional, Literal
+from typing import List, Optional, Literal, Dict, Any, Tuple
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -43,14 +43,14 @@ class FlightResult(BaseModel):
     price: float
     airline: Optional[str] = None
     duration: Optional[str] = None
-    coordinates: Optional[tuple[float, float]] = None
+    coordinates: Optional[Tuple[float, float]] = None
 
 
 class AccommodationResult(BaseModel):
     """Accommodation search result."""
     city: str
     avg_nightly_rate: float
-    range: dict[str, float] = Field(..., description="Min and max prices")
+    range: Dict[str, float] = Field(..., description="Min and max prices")
     options: List[str]
     source: str
 
@@ -68,7 +68,7 @@ class AttractionResult(BaseModel):
     """Attraction search result."""
     city: str
     free_attractions: List[str]
-    paid_attractions: List[dict[str, any]]
+    paid_attractions: List[Dict[str, Any]]
     estimated_activity_cost: float
 
 
@@ -124,7 +124,7 @@ class AccommodationInfo(BaseModel):
     """Detailed accommodation information."""
     avg_nightly_rate: float
     total_nights: int
-    range: dict[str, float]
+    range: Dict[str, float]
     options: List[str]
 
 
@@ -138,7 +138,7 @@ class FoodInfo(BaseModel):
 class AttractionInfo(BaseModel):
     """Detailed attraction information."""
     free_attractions: List[str]
-    paid_attractions: List[dict[str, any]]
+    paid_attractions: List[Dict[str, Any]]
     estimated_activity_cost: float
 
 
@@ -181,7 +181,7 @@ class Destination(BaseModel):
     city: str
     country: str
     airport: str
-    coordinates: tuple[float, float]
+    coordinates: Tuple[float, float]
     is_feasible: bool
     total_cost: float
     remaining_budget: float

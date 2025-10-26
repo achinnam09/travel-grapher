@@ -2,6 +2,7 @@
 
 import asyncio
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Dict
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -179,8 +180,6 @@ async def create_trip_search(request: TripSearchRequest):
 
         # Start background task
         asyncio.create_task(run_trip_search_task(job_id, request))
-
-    from datetime import datetime
 
     return CreateJobResponse(
         job_id=job_id, status="processing", created_at=datetime.utcnow().isoformat()

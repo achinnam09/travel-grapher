@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     port: int = 4000
     debug: bool = True
 
+    # Test mode (uses mock data instead of real APIs)
+    test_mode: bool = True  # Set to False when you have real API access
+
     # API Keys
     parallel_api_key: str
     anthropic_api_key: str
@@ -27,10 +30,11 @@ class Settings(BaseSettings):
     cache_ttl_search: int = 1800  # 30 minutes
 
     # Parallel API configuration
-    parallel_api_base_url: str = "https://api.parallelweb.ai/v1"
+    # Note: Update this URL if you have access to actual Parallel API
+    parallel_api_base_url: str = "https://api.tavily.com"  # Using Tavily as alternative
 
     # Claude configuration
-    claude_model: str = "claude-3-5-sonnet-20241022"
+    claude_model: str = "claude-3-5-sonnet-20241022"  # Latest Sonnet model
     claude_max_tokens: int = 4096
     claude_temperature: float = 0.7
 

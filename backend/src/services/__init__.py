@@ -1,13 +1,13 @@
 """Services module - contains all business logic services."""
 
-from .cache import cache, CacheService
+from .simple_cache import cache, SimpleCacheService
 from .parallel_api import parallel_api, ParallelAPIService
 from .claude_agent import claude_agent, ClaudeAgent
 from .orchestrator import orchestrator, TripSearchOrchestrator
 
 __all__ = [
     "cache",
-    "CacheService",
+    "SimpleCacheService",
     "parallel_api",
     "ParallelAPIService",
     "claude_agent",
