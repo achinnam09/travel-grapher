@@ -113,16 +113,29 @@ class ClaudeAgent:
             for result in search_results:
                 # Extract data from mock format
                 content = result.get('content', '')
-                # Parse: "Round trip flight from SAN to LAS - $89. Las Vegas, USA."
+                # Parse: "Round trip flight from SAN to LAS - $89. Las Vegas, USA. ... Coordinates: lat, lon."
+                # First get the main flight info
                 match = re.search(r'to (\w+) - \$([0-9.]+)\. ([^,]+), ([^.]+)', content)
+                # Then get coordinates - use \d instead of [0-9.] to avoid capturing trailing period
+                coord_match = re.search(r'Coordinates:\s*([-]?\d+\.?\d*),\s*([-]?\d+\.?\d*)', content)
+
                 if match:
                     airport, price, city, country = match.groups()
-                    destinations.append({
+                    dest_data = {
                         "city": city.strip(),
                         "airport": airport.strip(),
                         "country": country.strip(),
                         "price": float(price),
-                    })
+                    }
+
+                    # Add coordinates if found
+                    if coord_match:
+                        lat, lon = coord_match.groups()
+                        dest_data["coordinates"] = (float(lat), float(lon))
+                    else:
+                        dest_data["coordinates"] = (0.0, 0.0)
+
+                    destinations.append(dest_data)
             return {"destinations": destinations}
 
         # Create a prompt for Claude to extract structured data
@@ -337,7 +350,7 @@ Return JSON array with selected destinations and brief reasoning:
                 city=flight_data.get("city", "Unknown"),
                 country=flight_data.get("country", "Unknown"),
                 airport=flight_data.get("airport", "XXX"),
-                coordinates=(0.0, 0.0),  # Will be filled by geo service
+                coordinates=flight_data.get("coordinates", (0.0, 0.0)),
                 is_feasible=is_feasible,
                 total_cost=total_cost,
                 remaining_budget=budget - total_cost,

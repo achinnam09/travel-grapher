@@ -39,8 +39,8 @@ class Settings(BaseSettings):
     claude_temperature: float = 0.7
 
     # Search configuration
-    max_flight_results: int = 20
-    max_destinations_to_analyze: int = 10
+    max_flight_results: int = 50
+    max_destinations_to_analyze: int = 25
     flight_budget_threshold: float = 0.6  # Max 60% of budget on flights
 
     model_config = SettingsConfigDict(

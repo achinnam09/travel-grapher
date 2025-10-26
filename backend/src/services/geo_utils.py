@@ -27,6 +27,9 @@ AIRPORT_COORDINATES = {
     "AUS": {"lat": 30.1975, "lng": -97.6664, "city": "Austin", "country": "USA"},
     "MSP": {"lat": 44.8848, "lng": -93.2223, "city": "Minneapolis", "country": "USA"},
 
+    # North America
+    "HAV": {"lat": 22.9892, "lng": -82.4091, "city": "Havana", "country": "Cuba"},
+
     # Mexico
     "TIJ": {"lat": 32.5411, "lng": -116.9703, "city": "Tijuana", "country": "Mexico"},
     "MEX": {"lat": 19.4363, "lng": -99.0721, "city": "Mexico City", "country": "Mexico"},
@@ -39,14 +42,74 @@ AIRPORT_COORDINATES = {
     "YYZ": {"lat": 43.6777, "lng": -79.6248, "city": "Toronto", "country": "Canada"},
     "YUL": {"lat": 45.4706, "lng": -73.7408, "city": "Montreal", "country": "Canada"},
 
-    # International
+    # South America
+    "GIG": {"lat": -22.8099, "lng": -43.2505, "city": "Rio de Janeiro", "country": "Brazil"},
+    "GRU": {"lat": -23.4356, "lng": -46.4731, "city": "Sao Paulo", "country": "Brazil"},
+    "EZE": {"lat": -34.8222, "lng": -58.5358, "city": "Buenos Aires", "country": "Argentina"},
+    "LIM": {"lat": -12.0219, "lng": -77.1143, "city": "Lima", "country": "Peru"},
+    "BOG": {"lat": 4.7016, "lng": -74.1469, "city": "Bogota", "country": "Colombia"},
+    "SCL": {"lat": -33.3930, "lng": -70.7858, "city": "Santiago", "country": "Chile"},
+    "CTG": {"lat": 10.4424, "lng": -75.5130, "city": "Cartagena", "country": "Colombia"},
+    "UIO": {"lat": -0.1292, "lng": -78.3575, "city": "Quito", "country": "Ecuador"},
+
+    # Europe
     "LHR": {"lat": 51.4700, "lng": -0.4543, "city": "London", "country": "UK"},
     "CDG": {"lat": 49.0097, "lng": 2.5479, "city": "Paris", "country": "France"},
+    "FCO": {"lat": 41.8003, "lng": 12.2389, "city": "Rome", "country": "Italy"},
+    "BCN": {"lat": 41.2974, "lng": 2.0833, "city": "Barcelona", "country": "Spain"},
+    "MAD": {"lat": 40.4983, "lng": -3.5676, "city": "Madrid", "country": "Spain"},
+    "AMS": {"lat": 52.3105, "lng": 4.7683, "city": "Amsterdam", "country": "Netherlands"},
+    "BER": {"lat": 52.3667, "lng": 13.5033, "city": "Berlin", "country": "Germany"},
+    "MUC": {"lat": 48.3538, "lng": 11.7750, "city": "Munich", "country": "Germany"},
+    "PRG": {"lat": 50.1008, "lng": 14.2632, "city": "Prague", "country": "Czech Republic"},
+    "VIE": {"lat": 48.1103, "lng": 16.5697, "city": "Vienna", "country": "Austria"},
+    "LIS": {"lat": 38.7742, "lng": -9.1342, "city": "Lisbon", "country": "Portugal"},
+    "ATH": {"lat": 37.9364, "lng": 23.9445, "city": "Athens", "country": "Greece"},
+    "IST": {"lat": 41.2753, "lng": 28.7519, "city": "Istanbul", "country": "Turkey"},
+    "DUB": {"lat": 53.4213, "lng": -6.2701, "city": "Dublin", "country": "Ireland"},
+    "CPH": {"lat": 55.6180, "lng": 12.6560, "city": "Copenhagen", "country": "Denmark"},
+    "ARN": {"lat": 59.6519, "lng": 17.9186, "city": "Stockholm", "country": "Sweden"},
+    "OSL": {"lat": 60.1939, "lng": 11.1004, "city": "Oslo", "country": "Norway"},
+    "KEF": {"lat": 63.9850, "lng": -22.6056, "city": "Reykjavik", "country": "Iceland"},
+
+    # Asia
     "NRT": {"lat": 35.7720, "lng": 140.3929, "city": "Tokyo", "country": "Japan"},
     "HND": {"lat": 35.5494, "lng": 139.7798, "city": "Tokyo", "country": "Japan"},
     "ICN": {"lat": 37.4602, "lng": 126.4407, "city": "Seoul", "country": "South Korea"},
-    "SYD": {"lat": -33.9399, "lng": 151.1753, "city": "Sydney", "country": "Australia"},
+    "BKK": {"lat": 13.6900, "lng": 100.7501, "city": "Bangkok", "country": "Thailand"},
+    "SIN": {"lat": 1.3644, "lng": 103.9915, "city": "Singapore", "country": "Singapore"},
+    "HKG": {"lat": 22.3080, "lng": 113.9185, "city": "Hong Kong", "country": "Hong Kong"},
+    "PVG": {"lat": 31.1443, "lng": 121.8083, "city": "Shanghai", "country": "China"},
+    "PEK": {"lat": 40.0799, "lng": 116.6031, "city": "Beijing", "country": "China"},
     "DXB": {"lat": 25.2532, "lng": 55.3657, "city": "Dubai", "country": "UAE"},
+    "BOM": {"lat": 19.0896, "lng": 72.8656, "city": "Mumbai", "country": "India"},
+    "DEL": {"lat": 28.5562, "lng": 77.1000, "city": "Delhi", "country": "India"},
+    "DPS": {"lat": -8.7467, "lng": 115.1667, "city": "Bali", "country": "Indonesia"},
+    "HKT": {"lat": 8.1132, "lng": 98.3169, "city": "Phuket", "country": "Thailand"},
+    "MNL": {"lat": 14.5086, "lng": 121.0194, "city": "Manila", "country": "Philippines"},
+    "HAN": {"lat": 21.2212, "lng": 105.8072, "city": "Hanoi", "country": "Vietnam"},
+    "SGN": {"lat": 10.8188, "lng": 106.6520, "city": "Ho Chi Minh", "country": "Vietnam"},
+    "KUL": {"lat": 2.7456, "lng": 101.7072, "city": "Kuala Lumpur", "country": "Malaysia"},
+    "TLV": {"lat": 32.0114, "lng": 34.8867, "city": "Tel Aviv", "country": "Israel"},
+
+    # Africa
+    "CAI": {"lat": 30.1219, "lng": 31.4056, "city": "Cairo", "country": "Egypt"},
+    "RAK": {"lat": 31.6069, "lng": -8.0363, "city": "Marrakech", "country": "Morocco"},
+    "CPT": {"lat": -33.9715, "lng": 18.6021, "city": "Cape Town", "country": "South Africa"},
+    "JNB": {"lat": -26.1392, "lng": 28.2460, "city": "Johannesburg", "country": "South Africa"},
+    "NBO": {"lat": -1.3192, "lng": 36.9278, "city": "Nairobi", "country": "Kenya"},
+    "CMN": {"lat": 33.3676, "lng": -7.5898, "city": "Casablanca", "country": "Morocco"},
+    "LOS": {"lat": 6.5774, "lng": 3.3213, "city": "Lagos", "country": "Nigeria"},
+    "ACC": {"lat": 5.6052, "lng": -0.1668, "city": "Accra", "country": "Ghana"},
+    "ADD": {"lat": 8.9806, "lng": 38.7992, "city": "Addis Ababa", "country": "Ethiopia"},
+
+    # Oceania
+    "SYD": {"lat": -33.9461, "lng": 151.1772, "city": "Sydney", "country": "Australia"},
+    "MEL": {"lat": -37.6690, "lng": 144.8410, "city": "Melbourne", "country": "Australia"},
+    "BNE": {"lat": -27.3942, "lng": 153.1218, "city": "Brisbane", "country": "Australia"},
+    "AKL": {"lat": -37.0082, "lng": 174.7850, "city": "Auckland", "country": "New Zealand"},
+    "PER": {"lat": -31.9403, "lng": 115.9672, "city": "Perth", "country": "Australia"},
+    "NAN": {"lat": -17.7554, "lng": 177.4493, "city": "Fiji", "country": "Fiji"},
 }
 
 

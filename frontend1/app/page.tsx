@@ -386,6 +386,7 @@ export default function HomePage() {
                         routes={filteredRoutes}
                         selectedRouteId={selectedRoute?.destination_id}
                         onRouteClick={handleRouteClick}
+                        budgetFilter={budgetFilter}
                       />
                     </div>
                   </Card>

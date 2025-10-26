@@ -16,15 +16,25 @@ interface RouteMapProps {
   onRouteClick?: (route: Route) => void
   selectedRouteId?: string | null
   className?: string
+  budgetFilter?: number  // Current budget filter for dynamic feasibility
 }
 
-export function RouteMap({ hub, routes, onRouteClick, selectedRouteId, className = "" }: RouteMapProps) {
+export function RouteMap({ hub, routes, onRouteClick, selectedRouteId, className = "", budgetFilter }: RouteMapProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const markersRef = useRef<maplibregl.Marker[]>([])
   const hubMarkerRef = useRef<maplibregl.Marker | null>(null)
   const [selectedRoute, setSelectedRoute] = useState<Route | null>(null)
   const { theme } = useTheme()
+
+  // Helper to determine if route is feasible based on current budget filter
+  const isRouteFeasible = (route: Route) => {
+    // If budgetFilter is provided, use it; otherwise fall back to route.is_feasible
+    if (budgetFilter !== undefined) {
+      return route.total_cost <= budgetFilter
+    }
+    return route.is_feasible
+  }
 
   // Map styles for light and dark mode
   const getMapStyle = (isDark: boolean) => ({
@@ -135,7 +145,7 @@ export function RouteMap({ hub, routes, onRouteClick, selectedRouteId, className
       // Add route markers and lines
       routes.forEach((route) => {
         const isSelected = selectedRouteId === route.destination_id
-        const isFeasible = route.is_feasible
+        const isFeasible = isRouteFeasible(route)
 
         // Create route line
         if (map.getSource(`route-${route.destination_id}`)) {
@@ -213,10 +223,11 @@ export function RouteMap({ hub, routes, onRouteClick, selectedRouteId, className
           // Highlight the route line
           routes.forEach((r) => {
             if (map.getLayer(`route-line-${r.destination_id}`)) {
+              const rFeasible = isRouteFeasible(r)
               map.setPaintProperty(
                 `route-line-${r.destination_id}`,
                 "line-color",
-                r.destination_id === route.destination_id ? "#3b82f6" : r.is_feasible ? "#10b981" : "#ef4444"
+                r.destination_id === route.destination_id ? "#3b82f6" : rFeasible ? "#10b981" : "#ef4444"
               )
               map.setPaintProperty(
                 `route-line-${r.destination_id}`,
