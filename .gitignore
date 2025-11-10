@@ -66,3 +66,11 @@ out/
 *.pid
 *.seed
 *.pid.lock
+
+# Markdown files
+*.md
+!README.md
+
+# Screen recordings
+*.mov
+

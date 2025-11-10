@@ -121,7 +121,7 @@ export default function HomePage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Plane className="w-6 h-6 text-primary" />
-              <h1 className="text-2xl font-bold">AI Trip Planner</h1>
+              <h1 className="text-2xl font-bold">TravelAgent.ai</h1>
             </div>
             <nav className="flex items-center gap-2">
               <Link href="/trips">

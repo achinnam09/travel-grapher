@@ -242,47 +242,152 @@ class MockSearchService:
         """Return mock attraction data with specific names and prices."""
         import random
 
-        # Generic free attractions
-        free_base = [
-            f"{city} Central Park",
-            f"{city} Historic District",
-            f"{city} Waterfront Walk",
-            f"{city} City Museum (Free Days)",
-            f"{city} Public Gardens",
-            "Local Markets and Bazaars"
-        ]
+        # Real attractions database by city
+        CITY_ATTRACTIONS = {
+            # North America
+            "New York": {
+                "free": ["Central Park", "Brooklyn Bridge Walk", "Times Square", "High Line Park", "9/11 Memorial"],
+                "paid": [
+                    {"name": "Statue of Liberty & Ellis Island", "cost": 24, "type": "landmark", "duration": "3-4 hours", "rating": 4.7},
+                    {"name": "Empire State Building", "cost": 44, "type": "landmark", "duration": "2-3 hours", "rating": 4.6},
+                    {"name": "Metropolitan Museum of Art", "cost": 30, "type": "museum", "duration": "3-5 hours", "rating": 4.8},
+                    {"name": "Broadway Show", "cost": 120, "type": "entertainment", "duration": "2-3 hours", "rating": 4.8},
+                ]
+            },
+            "Los Angeles": {
+                "free": ["Venice Beach Boardwalk", "Griffith Observatory", "Santa Monica Pier", "Hollywood Walk of Fame"],
+                "paid": [
+                    {"name": "Universal Studios Hollywood", "cost": 115, "type": "theme_park", "duration": "6-8 hours", "rating": 4.6},
+                    {"name": "Getty Center", "cost": 20, "type": "museum", "duration": "2-4 hours", "rating": 4.7},
+                    {"name": "Warner Bros Studio Tour", "cost": 75, "type": "tour", "duration": "3 hours", "rating": 4.7},
+                    {"name": "Disneyland", "cost": 150, "type": "theme_park", "duration": "8+ hours", "rating": 4.8},
+                ]
+            },
+            "Las Vegas": {
+                "free": ["Bellagio Fountains", "Fremont Street Experience", "The Strip Walking Tour", "Welcome Sign"],
+                "paid": [
+                    {"name": "Cirque du Soleil Show", "cost": 110, "type": "entertainment", "duration": "2 hours", "rating": 4.9},
+                    {"name": "High Roller Observation Wheel", "cost": 35, "type": "activity", "duration": "30 min", "rating": 4.5},
+                    {"name": "Grand Canyon Day Trip", "cost": 200, "type": "tour", "duration": "12 hours", "rating": 4.8},
+                    {"name": "Helicopter Night Tour", "cost": 150, "type": "tour", "duration": "15 min", "rating": 4.7},
+                ]
+            },
+            "San Francisco": {
+                "free": ["Golden Gate Bridge Walk", "Fisherman's Wharf", "Lombard Street", "Cable Car Viewing"],
+                "paid": [
+                    {"name": "Alcatraz Island Tour", "cost": 41, "type": "tour", "duration": "3 hours", "rating": 4.7},
+                    {"name": "Cable Car Ride", "cost": 8, "type": "activity", "duration": "1 hour", "rating": 4.6},
+                    {"name": "Exploratorium Museum", "cost": 35, "type": "museum", "duration": "2-3 hours", "rating": 4.5},
+                    {"name": "Bay Cruise", "cost": 35, "type": "tour", "duration": "1 hour", "rating": 4.4},
+                ]
+            },
 
-        # Generic paid attractions with varied types
-        attraction_templates = [
-            {"type": "museum", "names": ["National Museum", "Art Gallery", "History Museum", "Science Center"]},
-            {"type": "landmark", "names": ["City Tower", "Historic Palace", "Cathedral", "Famous Square"]},
-            {"type": "tour", "names": ["City Walking Tour", "Boat Tour", "Food Tour", "Bike Tour"]},
-            {"type": "entertainment", "names": ["Theater Show", "Concert Hall", "Opera House", "Live Performance"]},
-            {"type": "activity", "names": ["Adventure Park", "Zoo", "Aquarium", "Theme Park"]},
-        ]
+            # Europe
+            "London": {
+                "free": ["British Museum", "Hyde Park", "Camden Market", "Changing of the Guard", "Thames River Walk"],
+                "paid": [
+                    {"name": "Tower of London", "cost": 35, "type": "landmark", "duration": "2-3 hours", "rating": 4.6},
+                    {"name": "London Eye", "cost": 40, "type": "activity", "duration": "30 min", "rating": 4.5},
+                    {"name": "Westminster Abbey", "cost": 27, "type": "landmark", "duration": "1-2 hours", "rating": 4.7},
+                    {"name": "West End Musical", "cost": 85, "type": "entertainment", "duration": "2-3 hours", "rating": 4.8},
+                ]
+            },
+            "Paris": {
+                "free": ["Notre-Dame Cathedral (exterior)", "Sacré-Cœur", "Luxembourg Gardens", "Champs-Élysées Walk"],
+                "paid": [
+                    {"name": "Eiffel Tower Summit", "cost": 28, "type": "landmark", "duration": "2-3 hours", "rating": 4.7},
+                    {"name": "Louvre Museum", "cost": 22, "type": "museum", "duration": "3-4 hours", "rating": 4.8},
+                    {"name": "Versailles Palace", "cost": 27, "type": "landmark", "duration": "4-5 hours", "rating": 4.7},
+                    {"name": "Seine River Cruise", "cost": 18, "type": "tour", "duration": "1 hour", "rating": 4.5},
+                ]
+            },
+            "Rome": {
+                "free": ["Trevi Fountain", "Pantheon", "Spanish Steps", "Piazza Navona"],
+                "paid": [
+                    {"name": "Colosseum & Forum", "cost": 24, "type": "landmark", "duration": "3 hours", "rating": 4.7},
+                    {"name": "Vatican Museums & Sistine Chapel", "cost": 28, "type": "museum", "duration": "3-4 hours", "rating": 4.8},
+                    {"name": "St. Peter's Basilica Dome", "cost": 10, "type": "landmark", "duration": "1-2 hours", "rating": 4.7},
+                    {"name": "Borghese Gallery", "cost": 20, "type": "museum", "duration": "2 hours", "rating": 4.8},
+                ]
+            },
+            "Barcelona": {
+                "free": ["Park Güell (free area)", "La Rambla", "Gothic Quarter", "Barceloneta Beach"],
+                "paid": [
+                    {"name": "Sagrada Familia", "cost": 33, "type": "landmark", "duration": "2 hours", "rating": 4.8},
+                    {"name": "Park Güell (Monument Zone)", "cost": 13, "type": "landmark", "duration": "2 hours", "rating": 4.6},
+                    {"name": "Casa Batlló", "cost": 35, "type": "landmark", "duration": "1 hour", "rating": 4.6},
+                    {"name": "FC Barcelona Stadium Tour", "cost": 30, "type": "tour", "duration": "1.5 hours", "rating": 4.7},
+                ]
+            },
 
-        paid = []
-        for template in random.sample(attraction_templates, min(4, len(attraction_templates))):
-            name = f"{city} {random.choice(template['names'])}"
-            base_cost = {
-                "museum": random.randint(15, 35),
-                "landmark": random.randint(20, 50),
-                "tour": random.randint(25, 75),
-                "entertainment": random.randint(40, 120),
-                "activity": random.randint(30, 80),
-            }[template["type"]]
+            # Asia
+            "Tokyo": {
+                "free": ["Senso-ji Temple", "Meiji Shrine", "Shibuya Crossing", "Imperial Palace East Gardens"],
+                "paid": [
+                    {"name": "Tokyo Skytree", "cost": 25, "type": "landmark", "duration": "1-2 hours", "rating": 4.5},
+                    {"name": "TeamLab Borderless", "cost": 35, "type": "museum", "duration": "2-3 hours", "rating": 4.8},
+                    {"name": "Tsukiji Fish Market Tour", "cost": 65, "type": "tour", "duration": "3 hours", "rating": 4.7},
+                    {"name": "Tokyo DisneySea", "cost": 80, "type": "theme_park", "duration": "8+ hours", "rating": 4.8},
+                ]
+            },
+            "Bangkok": {
+                "free": ["Wat Pho (Reclining Buddha)", "Lumpini Park", "Chatuchak Weekend Market", "Chinatown"],
+                "paid": [
+                    {"name": "Grand Palace", "cost": 15, "type": "landmark", "duration": "2-3 hours", "rating": 4.6},
+                    {"name": "Floating Market Tour", "cost": 35, "type": "tour", "duration": "4 hours", "rating": 4.5},
+                    {"name": "Thai Cooking Class", "cost": 45, "type": "activity", "duration": "3-4 hours", "rating": 4.8},
+                    {"name": "Chao Phraya River Cruise", "cost": 20, "type": "tour", "duration": "2 hours", "rating": 4.4},
+                ]
+            },
+            "Dubai": {
+                "free": ["Dubai Fountain Show", "Gold Souk", "Jumeirah Beach", "Dubai Marina Walk"],
+                "paid": [
+                    {"name": "Burj Khalifa Top", "cost": 140, "type": "landmark", "duration": "2 hours", "rating": 4.7},
+                    {"name": "Desert Safari", "cost": 75, "type": "tour", "duration": "6 hours", "rating": 4.6},
+                    {"name": "Dubai Aquarium", "cost": 40, "type": "activity", "duration": "1-2 hours", "rating": 4.5},
+                    {"name": "Atlantis Waterpark", "cost": 80, "type": "activity", "duration": "6-8 hours", "rating": 4.6},
+                ]
+            },
 
-            paid.append({
-                "name": name,
-                "cost": float(base_cost),
-                "type": template["type"],
-                "description": f"Visit the famous {name}",
-                "duration": f"{random.choice(['2-3', '3-4', '1-2', '4-5'])} hours",
-                "rating": round(random.uniform(4.0, 4.8), 1)
-            })
+            # Australia
+            "Sydney": {
+                "free": ["Sydney Opera House (exterior)", "Bondi Beach", "Royal Botanic Garden", "The Rocks Walking Tour"],
+                "paid": [
+                    {"name": "Sydney Opera House Tour", "cost": 43, "type": "tour", "duration": "1 hour", "rating": 4.6},
+                    {"name": "Sydney Tower Eye", "cost": 30, "type": "landmark", "duration": "1 hour", "rating": 4.4},
+                    {"name": "Taronga Zoo", "cost": 50, "type": "activity", "duration": "4-5 hours", "rating": 4.6},
+                    {"name": "Harbour Bridge Climb", "cost": 280, "type": "activity", "duration": "3.5 hours", "rating": 4.9},
+                ]
+            },
+        }
 
-        # Select random free attractions
-        free_selected = random.sample(free_base, min(4, len(free_base)))
+        # Get attractions for this city, or use generic fallback
+        city_data = CITY_ATTRACTIONS.get(city)
+
+        if city_data:
+            # Use real attractions
+            free_selected = random.sample(city_data["free"], min(4, len(city_data["free"])))
+            paid = random.sample(city_data["paid"], min(4, len(city_data["paid"])))
+
+            # Add descriptions to paid attractions
+            for attraction in paid:
+                if "description" not in attraction:
+                    attraction["description"] = f"Experience the amazing {attraction['name']}"
+        else:
+            # Fallback to generic attractions for cities not in database
+            free_selected = [
+                f"{city} Historic District Walk",
+                f"{city} Central Park",
+                f"Local Markets",
+                f"{city} Waterfront"
+            ]
+
+            paid = [
+                {"name": f"{city} National Museum", "cost": 20.0, "type": "museum", "description": f"Explore {city}'s history", "duration": "2-3 hours", "rating": 4.3},
+                {"name": f"{city} City Tower", "cost": 25.0, "type": "landmark", "description": f"Panoramic views of {city}", "duration": "1-2 hours", "rating": 4.4},
+                {"name": f"{city} Cultural Tour", "cost": 50.0, "type": "tour", "description": f"Guided tour of {city}", "duration": "3-4 hours", "rating": 4.5},
+                {"name": f"{city} Food Experience", "cost": 60.0, "type": "tour", "description": f"Taste local cuisine", "duration": "3 hours", "rating": 4.6},
+            ]
 
         return AttractionResult(
             city=city,
